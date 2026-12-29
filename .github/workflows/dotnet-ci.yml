@@ -1,4 +1,4 @@
-name: .NET 11 Microservices CI
+name: .NET 11 Microservices & K8S CI
 
 on:
   push:
@@ -31,3 +31,16 @@ jobs:
 
       - name: Test (${{ matrix.service }})
         run: dotnet test ./${{ matrix.service }}/${{ matrix.service }}.csproj --no-build --configuration Release
+
+  validate-k8s:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Kubernetes Manifests
+        uses: yokawasa/action-kubeconform@v1
+        with:
+          files: K8S/
+          options: -strict -summary -ignore-missing-schemas
