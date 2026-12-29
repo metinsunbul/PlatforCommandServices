@@ -1,0 +1,33 @@
+name: .NET 11 Microservices CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        service: [PlatformService, CommandService]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Restore dependencies (${{ matrix.service }})
+        run: dotnet restore ./${{ matrix.service }}/${{ matrix.service }}.csproj
+
+      - name: Build (${{ matrix.service }})
+        run: dotnet build ./${{ matrix.service }}/${{ matrix.service }}.csproj --no-restore --configuration Release
+
+      - name: Test (${{ matrix.service }})
+        run: dotnet test ./${{ matrix.service }}/${{ matrix.service }}.csproj --no-build --configuration Release
