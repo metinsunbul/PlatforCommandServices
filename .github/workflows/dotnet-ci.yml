@@ -76,14 +76,22 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
+      # - name: Restore dependencies (${{ matrix.service }})
+      #   run: dotnet restore ./${{ matrix.service }}/${{ matrix.service }}.csproj
+
+      # - name: Build (${{ matrix.service }})
+      #   run: dotnet build ./${{ matrix.service }}/${{ matrix.service }}.csproj --no-restore --configuration Release
+
+      # - name: Test (${{ matrix.service }})
+      #   run: dotnet test ./${{ matrix.service }}/${{ matrix.service }}.csproj --no-build --configuration Release
       - name: Restore dependencies (${{ matrix.service }})
-        run: dotnet restore ./${{ matrix.service }}/${{ matrix.service }}.csproj
+        run: dotnet restore ./${{ matrix.service }}.Tests/${{ matrix.service }}.Tests.csproj
 
       - name: Build (${{ matrix.service }})
-        run: dotnet build ./${{ matrix.service }}/${{ matrix.service }}.csproj --no-restore --configuration Release
+        run: dotnet build ./${{ matrix.service }}.Tests/${{ matrix.service }}.Tests.csproj --no-restore --configuration Release
 
       - name: Test (${{ matrix.service }})
-        run: dotnet test ./${{ matrix.service }}/${{ matrix.service }}.csproj --no-build --configuration Release
+        run: dotnet test ./${{ matrix.service }}.Tests/${{ matrix.service }}.Tests.csproj --no-build --configuration Release --logger "console;verbosity=normal"
 
   validate-k8s:
     runs-on: ubuntu-latest
