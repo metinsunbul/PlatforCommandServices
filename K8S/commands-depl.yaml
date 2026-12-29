@@ -56,8 +56,12 @@ spec:
     spec:
       containers:
         - name: commandservice
-          image: kbugra2014/commandservice:v2
-          
+          #image: kbugra2014/commandservice:v2
+# K8S/platforms-depl.yaml ve K8S/commands-depl.yaml dosyalarınızı yeni GHCR imaj adreslerini (ghcr.io/metinsunbul/...) kullanacak şekilde güncelleyebiliriz
+#Change images address from Docker hub to Github Container Registery(GHCR)
+          image: ghcr.io/metinsunbul/commandservice:latest
+          imagePullPolicy: Always
+
           # 6. Update commands-depl.yaml
           # Inject the same RabbitMQ environment variables into your CommandService Deployment so it connects to rabbitmq-clusterip-srv:
           env:
