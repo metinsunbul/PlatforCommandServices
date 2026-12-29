@@ -1,0 +1,59 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "CommandServiceBaseUrl": "http://localhost:5002",
+  "ConnectionStrings": {
+    "PlatformsConn": "Server=localhost,1434;Initial Catalog=platformsdb;User ID=sa;Password=Kbugra20142017.;TrustServerCertificate=True;"
+  },
+  "RabbitMQHost": "rabbitmq-clusterip-srv",
+  "RabbitMQPort": "5672",
+  "RabbitMQUserName": "kullanici_adiniz",
+  "RabbitMQPassword": "sifreniz",
+  "RabbitMQUseSsl": "false",
+//   When running locally in Development mode, PlatformService uses http://localhost:5001 (from launchSettings.json) without a dedicated Http2 Kestrel endpoint, which will cause gRPC calls from CommandService to fail.
+// How to fix local development setup
+// 1. Add Kestrel endpoints to PlatformService/appsettings.Development.json:
+// Mirror your production Kestrel setup using localhost ports so HTTP/1 (REST) and HTTP/2 (gRPC) run separately without TLS:
+  "Kestrel": {
+    "Endpoints": {
+      "Grpc": {
+        "Protocols": "Http2",
+        "Url": "http://localhost:666"
+      },
+      "webApi": {
+        "Protocols": "Http1",
+        "Url": "http://localhost:5001"
+      }
+    }
+  },
+  "AllowedHosts": "*"
+}
+
+
+// RabbitMQ sunucunuz yerel Kubernetes (desktop-control-plane) kümesinin içinde rabbitmq-0 podu olarak çalışıyor. 
+// Yerel makinenizden (dotnet run ile) bu pod'a bağlanmak için port yönlendirme (port-forward) yapmanız ve Kubernetes Secret içindeki şifreyi kullanmanız gerekiyor.
+
+// 1. Kubernetes Secret İçindeki Kullanıcı Adı ve Şifreyi Öğrenin
+// Pod çıktısına göre kimlik bilgileri rabbitmq-secret içinde saklanıyor. PowerShell'de şu komutları çalıştırarak gerçek kullanıcı adı ve şifreyi çözün:
+
+
+// powershell
+
+// # Kullanıcı adını görmek için:
+// [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String((kubectl get secret rabbitmq-secret -o jsonpath="{.data.username}")))
+
+// # Şifreyi görmek için:
+// [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String((kubectl get secret rabbitmq-secret -o jsonpath="{.data.password}")))
+
+
+// 2. RabbitMQ Pod'unu Yerel Makinenize Yönlendirin
+
+// Host Ports: 0/TCP göründüğü için bu pod doğrudan localhost:5672 üzerinden dışarıya açık değildir. Yeni bir terminal penceresi açın ve uygulama çalıştığı sürece açık kalacak şu komutu başlatın:
+// powershell
+// kubectl port-forward pod/rabbitmq-0 5672:5672 15672:15672
+// Kodu dikkatli kullanın.
+// (Alternatif olarak bir NodePort veya LoadBalancer servisiniz varsa kubectl get svc ile dış portu kontrol edip doğrudan o portu da kullanabilirsiniz.)

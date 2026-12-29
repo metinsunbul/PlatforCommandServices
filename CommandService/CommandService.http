@@ -1,0 +1,11 @@
+@CommandService_HostAddress = http://localhost:5063
+
+GET {{CommandService_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{CommandService_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

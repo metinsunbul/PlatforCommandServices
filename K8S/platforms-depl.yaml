@@ -1,0 +1,165 @@
+# apiVersion: apps/v1
+# kind: Deployment
+# metadata:
+#   name: platforms-depl
+# spec:
+#   replicas: 1
+#   selector:
+#     matchLabels:
+#       app: platformservice
+#   template:
+#     metadata:
+#       labels:
+#         app: platformservice
+#     spec:
+#       containers:
+#         - name: platformservice
+#           image: kbugra2014/platformservice:v2
+#           resources:
+#             requests:
+#               memory: "64Mi"
+#               cpu: "250m"
+#             limits:
+#               memory: "128Mi"
+#               cpu: "500m"
+# ---
+# apiVersion: v1
+# kind: Service
+# metadata:
+#   name: platforms-clusterip-srv
+# spec:
+#   type: ClusterIP
+#   selector:
+#     app: platformservice
+#   ports:
+#   - name: platformservice
+#     protocol: TCP
+#     port: 80
+#     targetPort: 8080
+
+
+# apiVersion: apps/v1
+# kind: Deployment
+# metadata:
+#   name: platforms-depl
+# spec:
+#   replicas: 1
+#   selector:
+#     matchLabels:
+#       app: platformservice
+#   template:
+#     metadata:
+#       labels:
+#         app: platformservice
+#     spec:
+#       containers:
+#         - name: platformservice
+#           image: kbugra2014/platformservice:v2
+
+# # 2. Inject the Secret into Your Deployment # Update your platforms-depl.yaml file so Kubernetes maps the secret to an environment variable. ASP.NET Core automatically reads environment variables formatted with double underscores (__) to override nested JSON settings like ConnectionStrings:PlatformsConn.# Add the env section under your container specification:
+#           env:
+#             - name: ConnectionStrings__PlatformsConn
+#               valueFrom:
+#                 secretKeyRef:
+#                   name: mssql-secret
+#                   key: PlatformsConn
+#             - name: RabbitMQHost
+#               value: "rabbitmq-clusterip-srv"
+#             - name: RabbitMQPort
+#               value: "5672"
+#             - name: RabbitMQUserName
+#               valueFrom:
+#                 secretKeyRef:
+#                   name: rabbitmq-secret
+#                   key: username
+#             - name: RabbitMQPassword
+#               valueFrom:
+#                 secretKeyRef:
+#                   name: rabbitmq-secret
+#                   key: password
+#           resources:
+#             requests:
+#               memory: "64Mi"
+#               cpu: "250m"
+#             limits:
+#               memory: "128Mi"
+#               cpu: "500m"
+# ---
+# apiVersion: v1
+# kind: Service
+# metadata:
+#   name: platforms-clusterip-srv
+# spec:
+#   type: ClusterIP
+#   selector:
+#     app: platformservice
+#   ports:
+#     - name: platformservice
+#       protocol: TCP
+#       port: 80
+#       targetPort: 8080
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platforms-depl
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: platformservice
+  template:
+    metadata:
+      labels:
+        app: platformservice
+    spec:
+      containers:
+        - name: platformservice
+          image: kbugra2014/platformservice:v6
+          env:
+            - name: ConnectionStrings__PlatformsConn
+              valueFrom:
+                secretKeyRef:
+                  name: mssql-secret
+                  key: PlatformsConn
+            - name: CommandServiceBaseUrl
+              value: "http://commands-clusterip-srv:80"
+            - name: RabbitMQHost
+              value: "rabbitmq-clusterip-srv"
+            - name: RabbitMQPort
+              value: "5672"
+            - name: RabbitMQUserName
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-secret
+                  key: username
+            - name: RabbitMQPassword
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-secret
+                  key: password
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "250m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: platforms-clusterip-srv
+spec:
+  type: ClusterIP
+  selector:
+    app: platformservice
+  ports:
+    - name: platformservice
+      protocol: TCP
+      port: 80
+      targetPort: 8080
+    - name: platformgrpcservice
+      protocol: TCP
+      port: 666
+      targetPort: 666

@@ -1,0 +1,99 @@
+# apiVersion: apps/v1
+# kind: Deployment
+# metadata:
+#   name: commands-depl
+# spec:
+#   replicas: 1
+#   selector:
+#     matchLabels:
+#       app: commandservice
+#   template:
+#     metadata:
+#       labels:
+#         app: commandservice
+#     spec:
+#       containers:
+#         - name: commandservice
+#           image: kbugra2014/commandservice:latest
+#           resources:
+#             requests:
+#               memory: "64Mi"
+#               cpu: "250m"
+#             limits:
+#               memory: "128Mi"
+#               cpu: "500m"
+
+# ---
+# apiVersion: v1
+# kind: Service
+# metadata:
+#   name: commands-clusterip-srv
+# spec:
+#   type: ClusterIP
+#   selector:
+#     app: commandservice
+#   ports:
+#   - name: commandservice
+#     protocol: TCP
+#     port: 8080
+#     targetPort: 8080
+
+
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: commands-depl
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: commandservice
+  template:
+    metadata:
+      labels:
+        app: commandservice
+    spec:
+      containers:
+        - name: commandservice
+          image: kbugra2014/commandservice:v2
+          
+          # 6. Update commands-depl.yaml
+          # Inject the same RabbitMQ environment variables into your CommandService Deployment so it connects to rabbitmq-clusterip-srv:
+          env:
+            - name: RabbitMQHost
+              value: "rabbitmq-clusterip-srv"
+            - name: RabbitMQPort
+              value: "5672"
+            - name: RabbitMQUserName
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-secret
+                  key: username
+            - name: RabbitMQPassword
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-secret
+                  key: password
+
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "250m"
+            limits:
+              memory: "128Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: commands-clusterip-srv
+spec:
+  type: ClusterIP
+  selector:
+    app: commandservice
+  ports:
+    - name: commandservice
+      protocol: TCP
+      port: 80
+      targetPort: 8080
