@@ -59,7 +59,7 @@ spec:
           #image: kbugra2014/commandservice:v2
 # K8S/platforms-depl.yaml ve K8S/commands-depl.yaml dosyalarınızı yeni GHCR imaj adreslerini (ghcr.io/metinsunbul/...) kullanacak şekilde güncelleyebiliriz
 #Change images address from Docker hub to Github Container Registery(GHCR)
-          image: ghcr.io/metinsunbul/commandservice:e0ada4b900ff35ea56d213a2029a71b5aef0fb72
+          image: ghcr.io/metinsunbul/commandservice:afecb43c3e9b8099fec7b483d0b53a18f38e4391
           imagePullPolicy: Always
 
           # 6. Update commands-depl.yaml
