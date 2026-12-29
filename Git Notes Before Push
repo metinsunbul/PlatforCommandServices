@@ -1,0 +1,13 @@
+ CD job automatically pushed a commit (CD: Update K8S image tags...) to main on GitHub, so your local repository is one commit behind.
+Pull the remote CI commit using --rebase and then push your changes:
+
+
+3. Pull, Commit, and Push
+
+(Remember to run git pull --rebase first so your branch includes the latest bot commit from your previous push):
+powershell
+cd C:\Users\assa\OneDrive\Desktop\PlatforCommandServices
+git pull --rebase origin main
+git add K8S/platforms-depl.yaml K8S/commands-depl.yaml
+git commit -m "K8S: Set revisionHistoryLimit to 2 to clean up old ReplicaSets"
+git push

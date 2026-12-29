@@ -46,6 +46,10 @@ metadata:
   name: commands-depl
 spec:
   replicas: 1
+  # Those grey boxes labeled rs are old Kubernetes ReplicaSets (rev:17, rev:18, rev:19, rev:20) that Kubernetes keeps scaled down to 0 pods for instant rollback history—they are not running containers and consume zero CPU or RAM.
+  # By default, Kubernetes retains the last 10 ReplicaSet revisions (revisionHistoryLimit: 10) for every Deployment so you can run kubectl rollout undo if a deployment ever goes bad.
+  # If you want a cleaner ArgoCD tree with fewer historical rs boxes, add revisionHistoryLimit: 2 under spec: in K8S/platforms-depl.yaml and K8S/commands-depl.yaml
+  revisionHistoryLimit: 2
   selector:
     matchLabels:
       app: commandservice
