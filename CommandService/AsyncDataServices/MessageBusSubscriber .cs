@@ -62,7 +62,19 @@ namespace CommandsService.AsyncDataServices
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            await InitializeRabbitMQAsync(stoppingToken);
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await InitializeRabbitMQAsync(stoppingToken);
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "--> Could not connect to RabbitMQ. Retrying in 5 seconds...");
+                    await Task.Delay(5000, stoppingToken);
+                }
+            }
 
             if (_channel is null) return;
 
