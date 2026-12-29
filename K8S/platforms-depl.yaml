@@ -123,7 +123,7 @@ spec:
 
 # K8S/platforms-depl.yaml ve K8S/commands-depl.yaml dosyalarınızı yeni GHCR imaj adreslerini (ghcr.io/metinsunbul/...) kullanacak şekilde güncelleyebiliriz
 #Change images address from Docker hub to Github Container Registery(GHCR)
-          image: ghcr.io/metinsunbul/platformservice:afecb43c3e9b8099fec7b483d0b53a18f38e4391
+          image: ghcr.io/metinsunbul/platformservice:ab03e51057e9879fdbe1ae798c234e89679bca15
           imagePullPolicy: Always
           env:
             - name: ConnectionStrings__PlatformsConn
