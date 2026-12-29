@@ -106,13 +106,50 @@ jobs:
       - name: Validate Kubernetes Manifests
         run: kubeconform -strict -summary -ignore-missing-schemas K8S/
 
+  # build-and-push-docker:
+  #   needs: [build-and-test, validate-k8s]
+  #   if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  #   runs-on: ubuntu-latest
+
+  #   permissions:
+  #     contents: read
+  #     packages: write
+
+  #   strategy:
+  #     matrix:
+  #       include:
+  #         - service: PlatformService
+  #           image_name: platformservice
+  #         - service: CommandService
+  #           image_name: commandservice
+
+  #   steps:
+  #     - name: Checkout repository
+  #       uses: actions/checkout@v4
+
+  #     - name: Log in to GitHub Container Registry (GHCR)
+  #       uses: docker/login-action@v3
+  #       with:
+  #         registry: ${{ env.REGISTRY }}
+  #         username: ${{ github.actor }}
+  #         password: ${{ secrets.GITHUB_TOKEN }}
+
+  #     - name: Build and push Docker image (${{ matrix.service }})
+  #       uses: docker/build-push-action@v6
+  #       with:
+  #         context: ./${{ matrix.service }}
+  #         file: ./${{ matrix.service }}/Dockerfile
+  #         push: true
+  #         tags: |
+  #           ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_name }}:latest
+  #           ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_name }}:${{ github.sha }}
   build-and-push-docker:
     needs: [build-and-test, validate-k8s]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     permissions:
-      contents: read
+      contents: write
       packages: write
 
     strategy:
@@ -143,3 +180,40 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_name }}:latest
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_name }}:${{ github.sha }}
+
+  # 1. The update-k8s-manifests job at the bottom (which writes the new ${{ github.sha }} image tag into K8S/platforms-depl.yaml and K8S/commands-depl.yaml after pushing to GHCR).
+
+  update-k8s-manifests:
+    needs: [build-and-push-docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update image tags in K8S manifests
+        run: |
+          sed -i "s|ghcr.io/metinsunbul/platformservice:.*|ghcr.io/metinsunbul/platformservice:${{ github.sha }}|g" K8S/platforms-depl.yaml
+          sed -i "s|ghcr.io/metinsunbul/commandservice:.*|ghcr.io/metinsunbul/commandservice:${{ github.sha }}|g" K8S/commands-depl.yaml
+
+      - name: Commit and push manifest changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git add K8S/platforms-depl.yaml K8S/commands-depl.yaml
+          git diff --staged --quiet || git commit -m "CD: Update K8S image tags to ${{ github.sha }} [skip ci]"
+          git push
+
+
+
+
+# Final Step to Complete Your Full CI/CD Loop
+
+# To ensure every future git push automatically triggers ArgoCD to deploy your new code, double-check that your .github/workflows/dotnet-ci.yml file includes both:
+# 1. The .Tests.csproj paths in build-and-test.
+# 2. The update-k8s-manifests job at the bottom (which writes the new ${{ github.sha }} image tag into K8S/platforms-depl.yaml and K8S/commands-depl.yaml after pushing to GHCR).
+# Once both are committed and pushed to main, any code change you make will automatically build, run xUnit tests, validate K8S YAML, push Docker images to GHCR, update the K8S tags, and roll out cleanly via ArgoCD.

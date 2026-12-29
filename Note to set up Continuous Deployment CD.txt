@@ -1,0 +1,188 @@
+To set up Continuous Deployment (CD), I would use ArgoCD (GitOps) because your Kubernetes manifests are already stored in your K8S/ folder and GitHub Actions cannot directly reach a local Docker Desktop or Minikube cluster without exposing ports.
+Here is how the two main CD approaches compare for your architecture:
+
+Approach	How It Works	Best For
+GitOps (ArgoCD / Flux)	Installed inside your cluster; watches your K8S/ folder on GitHub and automatically applies changes when image tags update.	Local clusters (Docker Desktop / Minikube) and modern cloud clusters without opening inbound firewall ports.
+Push-based CD (GitHub Actions)	Adds a deploy job to your .github/workflows/dotnet-ci.yml that connects via kubeconfig and runs kubectl rollout restart.	Cloud Kubernetes (AKS, EKS, GKE) with a publicly reachable API server.
+
+this is for ci. What about cd? için AI Modu yanıtıE-Tablolar'a aktar
+
+Option 1: GitOps CD with ArgoCD (Recommended for Local & Cloud)
+
+Because GitHub's cloud runners cannot reach 127.0.0.1 on your PC, a pull-based GitOps tool running inside your cluster is the cleanest way to automate deployment:
+1. Auto-update image tags in CI: Add a step to .github/workflows/dotnet-ci.yml that updates the image tag in K8S/platforms-depl.yaml and K8S/commands-depl.yaml to the new ${{ github.sha }} after pushing to GHCR.
+2. Install ArgoCD in your cluster:powershell
+kubectl create namespace argocd
+kubectl apply -n argocd -f https://githubusercontent.com
+Kodu dikkatli kullanın.
+3. Point ArgoCD to your repo: Configure an ArgoCD Application watching https://github.com (path: K8S). Whenever CI commits the new SHA tag, ArgoCD automatically rolls out the new pods.
+
+Option 2: Push-Based CD in GitHub Actions (For Cloud Clusters)
+
+If you are deploying to a remote cluster (like Azure AKS, AWS EKS, or a VPS running k3s):
+1. Store your cluster's kubeconfig file as a GitHub Repository Secret named KUBE_CONFIG.
+2. Append this deploy job to the bottom of your .github/workflows/dotnet-ci.yml:
+yaml
+  deploy-to-k8s:
+    needs: [build-and-push-docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set Kubernetes context
+        uses: azure/k8s-set-context@v4
+        with:
+          method: kubeconfig
+          kubeconfig: ${{ secrets.KUBE_CONFIG }}
+
+      - name: Deploy manifests and restart pods
+        run: |
+          kubectl apply -f K8S/
+          kubectl rollout restart deployment/platforms-depl
+          kubectl rollout restart deployment/commands-depl
+
+
+
+
+
+
+
+-------
+
+To set up GitOps Continuous Deployment (CD) with ArgoCD, we will configure your GitHub Actions CI pipeline to automatically update the image SHA tags in your K8S/ manifests after pushing to GHCR, and install ArgoCD inside your Kubernetes cluster to watch and sync those changes.
+Because ArgoCD detects changes in Git (not :latest tag overwrites), pinning exact commit SHA tags in K8S/platforms-depl.yaml and K8S/commands-depl.yaml guarantees deterministic rollouts and instant rollbacks.
+
+Step 1: Update CI to Write New Image Tags Back to Git (dotnet-ci.yml)
+
+Modify the build-and-push-docker job in .github/workflows/dotnet-ci.yml so that after pushing the new GHCR images, it updates the image: lines in K8S/platforms-depl.yaml and K8S/commands-depl.yaml with ${{ github.sha }} and commits them back to main (using [skip ci] so it doesn't trigger an infinite loop):
+yaml
+  build-and-push-docker:
+    needs: [build-and-test, validate-k8s]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+      packages: write
+
+    strategy:
+      matrix:
+        include:
+          - service: PlatformService
+            image_name: platformservice
+          - service: CommandService
+            image_name: commandservice
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image (${{ matrix.service }})
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          file: ./${{ matrix.service }}/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_name }}:latest
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_name }}:${{ github.sha }}
+
+  update-k8s-manifests:
+    needs: [build-and-push-docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update image tags in K8S manifests
+        run: |
+          sed -i "s|ghcr.io/metinsunbul/platformservice:.*|ghcr.io/metinsunbul/platformservice:${{ github.sha }}|g" K8S/platforms-depl.yaml
+          sed -i "s|ghcr.io/metinsunbul/commandservice:.*|ghcr.io/metinsunbul/commandservice:${{ github.sha }}|g" K8S/commands-depl.yaml
+
+      - name: Commit and push manifest changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git add K8S/platforms-depl.yaml K8S/commands-depl.yaml
+          git diff --staged --quiet || git commit -m "CD: Update K8S image tags to ${{ github.sha }} [skip ci]"
+          git push
+Kodu dikkatli kullanın.
+
+Step 2: Install ArgoCD in Your Kubernetes Cluster
+
+Run these commands in your PowerShell terminal to install ArgoCD into a dedicated argocd namespace:
+powershell
+kubectl create namespace argocd
+kubectl apply -n argocd -f https://githubusercontent.com
+Kodu dikkatli kullanın.
+Wait until all ArgoCD pods are Running (check with kubectl get pods -n argocd), then retrieve the initial admin password and forward the UI port:
+powershell
+# Get initial admin password
+[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String((kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}")))
+
+# Forward ArgoCD UI to https://localhost:8080
+kubectl port-forward svc/argocd-server -n argocd 8080:443
+Kodu dikkatli kullanın.
+(Note: Keep that terminal open for port-forwarding, and log in at https://localhost:8080 with username admin and the printed password.)
+
+Step 3: Connect ArgoCD to Your K8S/ Folder
+
+Open a second PowerShell terminal and apply this ArgoCD Application manifest so ArgoCD automatically syncs K8S/ from GitHub whenever CI updates the image tags:
+powershell
+@"
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-command-services
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com
+    targetRevision: main
+    path: K8S
+  destination:
+    server: https://default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+"@ | kubectl apply -f -
+Kodu dikkatli kullanın.
+
+How Your End-to-End CI/CD Flow Now Works
+
+1. You push a code change to main.
+2. CI runs .NET 11 builds, xUnit tests, and kubeconform manifest checks.
+3. CI builds and pushes new Docker images tagged with ${{ github.sha }} to GHCR, then updates K8S/platforms-depl.yaml and K8S/commands-depl.yaml.
+4. ArgoCD (polling GitHub every 3 minutes by default, or instantly via webhook) detects the updated image SHA in K8S/ and automatically performs a rolling update of your pods.
+(Tip: Make sure there are no stale test .yaml files inside K8S/ that you don't want deployed, because prune: true tells ArgoCD to apply every .yaml file inside K8S/.)
+Once you apply the ArgoCD installation and Application manifest, let me know:
+• If the ArgoCD UI (https://localhost:8080) shows your app status as Synced and Healthy
+• Or if any resource in K8S/ shows a SyncError or OutOfSync message
+
+
+
+
+Final Step to Complete Your Full CI/CD Loop
+
+To ensure every future git push automatically triggers ArgoCD to deploy your new code, double-check that your .github/workflows/dotnet-ci.yml file includes both:
+1. The .Tests.csproj paths in build-and-test.
+2. The update-k8s-manifests job at the bottom (which writes the new ${{ github.sha }} image tag into K8S/platforms-depl.yaml and K8S/commands-depl.yaml after pushing to GHCR).
+Once both are committed and pushed to main, any code change you make will automatically build, run xUnit tests, validate K8S YAML, push Docker images to GHCR, update the K8S tags, and roll out cleanly via ArgoCD.

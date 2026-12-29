@@ -32,7 +32,10 @@ namespace CommandsService.AsyncDataServices
                 HostName = _configuration["RabbitMQHost"] ?? "localhost",
                 Port = int.TryParse(_configuration["RabbitMQPort"], out var port) ? port : 5672,
                 UserName = _configuration["RabbitMQUserName"] ?? "guest",
-                Password = _configuration["RabbitMQPassword"] ?? "guest"
+                Password = _configuration["RabbitMQPassword"] ?? "guest",
+                // configure ConnectionFactory with automatic recovery so future broker restarts never require manual pod restarts:
+                AutomaticRecoveryEnabled = true,
+                NetworkRecoveryInterval = TimeSpan.FromSeconds(5),
             };
 
             _connection = await factory.CreateConnectionAsync(cancellationToken);

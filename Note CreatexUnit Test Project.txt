@@ -1,0 +1,135 @@
+Right now, dotnet test in your CI workflow passes without running anything because there are no test projects in the repository. To add real automated testing to your CI pipeline, create xUnit test projects for both PlatformService and CommandService and update your GitHub Actions workflow to run them.
+
+1. Create the Test Projects
+
+Run these commands from your root PlatforCommandServices folder to scaffold xUnit test projects, link them to your services, and add a mocking library (Moq):
+powershell
+# Create xUnit test projects
+dotnet new xunit -n PlatformService.Tests -o PlatformService.Tests
+dotnet new xunit -n CommandService.Tests -o CommandService.Tests
+
+# Reference your main microservices
+dotnet add PlatformService.Tests/PlatformService.Tests.csproj reference PlatformService/PlatformService.csproj
+dotnet add CommandService.Tests/CommandService.Tests.csproj reference CommandService/CommandService.csproj
+
+# Add Moq for mocking repositories and message buses
+dotnet add PlatformService.Tests/PlatformService.Tests.csproj package Moq
+dotnet add CommandService.Tests/CommandService.Tests.csproj package Moq
+Kodu dikkatli kullanın.
+
+2. Add Real Unit Tests
+
+Replace the placeholder UnitTest1.cs files with real tests that verify your models, controllers, and event processing logic:
+• PlatformService.Tests/PlatformsControllerTests.cs (Tests GET /api/platforms and POST /api/platforms):csharp
+using AutoMapper;
+using Microsoft.AspNetCore.Mvc;
+using Moq;
+using PlatformService.AsyncDataServices;
+using PlatformService.Controllers;
+using PlatformService.Data;
+using PlatformService.Dtos;
+using PlatformService.Models;
+using PlatformService.Profiles;
+using PlatformService.SyncDataServices.Http;
+using Xunit;
+
+namespace PlatformService.Tests;
+
+public class PlatformsControllerTests
+{
+    private readonly Mock<IPlatformRepo> _mockRepo = new();
+    private readonly Mock<ICommandDataClient> _mockCommandClient = new();
+    private readonly Mock<IMessageBusClient> _mockMessageBus = new();
+    private readonly IMapper _mapper;
+
+    public PlatformsControllerTests()
+    {
+        var config = new MapperConfiguration(cfg => cfg.AddProfile<PlatformProfiles>());
+        _mapper = config.CreateMapper();
+    }
+
+    [Fact]
+    public void GetPlatforms_ReturnsOkWithPlatforms()
+    {
+        _mockRepo.Setup(r => r.GetAllPlatforms()).Returns(new List<Platform>
+        {
+            new() { Id = 1, Name = ".NET", Publisher = "Microsoft", Cost = "Free" }
+        });
+
+        var controller = new PlatformsController(_mockRepo.Object, _mapper, _mockCommandClient.Object, _mockMessageBus.Object);
+        var result = controller.GetPlatforms();
+
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsAssignableFrom<IEnumerable<PlatformReadDto>>(okResult.Value);
+        Assert.Single(items);
+    }
+}
+Kodu dikkatli kullanın.
+• CommandService.Tests/EventProcessorTests.cs (Tests RabbitMQ event deserialization and platform creation):csharp
+using System.Text.Json;
+using AutoMapper;
+using CommandService.Data;
+using CommandService.Dtos;
+using CommandService.EventProcessing;
+using CommandService.Models;
+using CommandService.Profiles;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using Xunit;
+
+namespace CommandService.Tests;
+
+public class EventProcessorTests
+{
+    [Fact]
+    public void ProcessEvent_PlatformPublished_CreatesPlatformWhenNotExists()
+    {
+        var mockRepo = new Mock<ICommandRepo>();
+        mockRepo.Setup(r => r.ExternalPlatformExists(It.IsAny<int>())).Returns(false);
+
+        var services = new ServiceCollection();
+        services.AddSingleton(mockRepo.Object);
+        var serviceProvider = services.BuildServiceProvider();
+
+        var config = new MapperConfiguration(cfg => cfg.AddProfile<CommandsProfile>());
+        var processor = new EventProcessor(serviceProvider.GetRequiredService<IServiceScopeFactory>(), config.CreateMapper());
+
+        var payload = JsonSerializer.Serialize(new PlatformPublishedDto
+        {
+            Id = 10,
+            Name = "Docker",
+            Event = "Platform_Published"
+        });
+
+        processor.ProcessEvent(payload);
+
+        mockRepo.Verify(r => r.CreatePlatform(It.Is<Platform>(p => p.ExternalID == 10 && p.Name == "Docker")), Times.Once);
+        mockRepo.Verify(r => r.SaveChanges(), Times.Once);
+    }
+}
+Kodu dikkatli kullanın.
+
+3. Update .github/workflows/dotnet-ci.yml to Run the Tests
+
+Update the Test step in your workflow so it targets ./${{ matrix.service }}.Tests/${{ matrix.service }}.Tests.csproj and fails the pipeline if any test fails:
+yaml
+      - name: Restore dependencies (${{ matrix.service }})
+        run: dotnet restore ./${{ matrix.service }}.Tests/${{ matrix.service }}.Tests.csproj
+
+      - name: Build (${{ matrix.service }})
+        run: dotnet build ./${{ matrix.service }}.Tests/${{ matrix.service }}.Tests.csproj --no-restore --configuration Release
+
+      - name: Test (${{ matrix.service }})
+        run: dotnet test ./${{ matrix.service }}.Tests/${{ matrix.service }}.Tests.csproj --no-build --configuration Release --logger "console;verbosity=normal"
+Kodu dikkatli kullanın.
+
+4. Verify Locally and Push
+
+Run the tests on your machine first, then commit and push to trigger CI:
+powershell
+dotnet test PlatformService.Tests/PlatformService.Tests.csproj
+dotnet test CommandService.Tests/CommandService.Tests.csproj
+
+git add .
+git commit -m "Test: Add xUnit test suites for PlatformService and CommandService"
+git push

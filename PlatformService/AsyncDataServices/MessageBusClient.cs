@@ -26,6 +26,9 @@ namespace PlatformService.AsyncDataServices // Not: Genelde AsyncDataServices al
                 Port = port,
                 UserName = _configuration["RabbitMQUserName"] ?? "guest",
                 Password = _configuration["RabbitMQPassword"] ?? "guest",
+                // configure ConnectionFactory with automatic recovery so future broker restarts never require manual pod restarts:
+                AutomaticRecoveryEnabled = true,
+                NetworkRecoveryInterval = TimeSpan.FromSeconds(5),
                 Ssl = new SslOption
                 {
                     Enabled = useSsl,
